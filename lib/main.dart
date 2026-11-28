@@ -1,6 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'database/database_helper.dart';
+import 'screens/menu_screen.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await DatabaseHelper.instance.database; // Ensure the database is initialized before running the app. 
+
   runApp(const WowWingsApp());
 }
 
@@ -64,7 +70,12 @@ class HomeScreen extends StatelessWidget {
               child: const Text('View Order Plans'),
             ),
             ElevatedButton(
-              onPressed: null,
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const MenuScreen()),
+                );
+              },
               child: const Text('Manage Menu'),
             ),
           ],
