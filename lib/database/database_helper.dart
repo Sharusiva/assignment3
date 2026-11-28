@@ -189,4 +189,36 @@ class DatabaseHelper {
       );
     }).toList();
   }
+
+  // Insert a new food item into the menu.
+  Future<int> addFoodItem(FoodItem item) async {
+    final db = await database;
+
+    return await db.insert(
+      'food_items',
+      item.toMap(),
+    );
+  }
+  // Update an existing food item using its ID.
+  Future<int> updateFoodItem(FoodItem item) async {
+    final db = await database;
+
+    return await db.update(
+      'food_items',
+      item.toMap(),
+      where: 'id = ?',
+      whereArgs: [item.id],
+    );
+  }
+
+  // Delete a food item using its ID.
+  Future<int> deleteFoodItem(int id) async {
+    final db = await database;
+
+    return await db.delete(
+      'food_items',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
 }
