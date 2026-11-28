@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+
 import '../models/order_plan.dart';
 import '../models/food_item.dart';
 
@@ -23,9 +24,13 @@ class DatabaseHelper {
   Future<Database> initDatabase() async {
     String path = join(await getDatabasesPath(), 'wow_wings.db');
 
-    return await openDatabase(path, version: 2, onCreate: createDatabase, onUpgrade:upgradeDatabase, onConfigure: (db) async{
+    return await openDatabase(
+      path,
+      version: 2,
+      onCreate: createDatabase,
+      onUpgrade: upgradeDatabase,
+      onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
-
       },
     );
   }
@@ -85,8 +90,8 @@ class DatabaseHelper {
   }
 
   // Create the tables used to store order plans.
-Future<void> createOrderTables(Database db) async {
-  await db.execute('''
+  Future<void> createOrderTables(Database db) async {
+    await db.execute('''
     CREATE TABLE order_plans (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date TEXT NOT NULL,
@@ -95,7 +100,7 @@ Future<void> createOrderTables(Database db) async {
     )
   ''');
 
-  await db.execute('''
+    await db.execute('''
     CREATE TABLE order_plan_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       order_plan_id INTEGER NOT NULL,
@@ -106,41 +111,82 @@ Future<void> createOrderTables(Database db) async {
         ON DELETE CASCADE
     )
   ''');
-}
-
-// Upgrade an existing database without deleting its data.
-Future<void> upgradeDatabase(
-  Database db,
-  int oldVersion,
-  int newVersion,
-) async {
-  if (oldVersion < 2) {
-    await createOrderTables(db);
   }
-}
 
-// Save an order plan and its selected food items.
-Future<int> saveOrderPlan(
-  OrderPlan plan,
-  List<FoodItem> selectedItems,
-) async {
-  final db = await database;
+  // Upgrade an existing database without deleting its data.
+  Future<void> upgradeDatabase(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await createOrderTables(db);
+    }
+  }
 
-  return await db.transaction((txn) async {
-    final orderId = await txn.insert(
+  // Save an order plan and its selected food items.
+  Future<int> saveOrderPlan(
+    OrderPlan plan,
+    List<FoodItem> selectedItems,
+  ) async {
+    final db = await database;
+
+    return await db.transaction((txn) async {
+      final orderId = await txn.insert('order_plans', plan.toMap());
+
+      for (FoodItem item in selectedItems) {
+        await txn.insert('order_plan_items', {
+          'order_plan_id': orderId,
+          'food_name': item.name,
+          'food_price': item.price,
+        });
+      }
+
+      return orderId;
+    });
+  }
+
+  // Retrieve all order plans, newest date first.
+  Future<List<OrderPlan>> getOrderPlans() async {
+    final db = await database;
+
+    final results = await db.query('order_plans', orderBy: 'date DESC');
+
+    return results.map((item) {
+      return OrderPlan.fromMap(item);
+    }).toList();
+  }
+
+  // Search for order plans matching the selected date.
+  Future<List<OrderPlan>> getOrderPlansByDate(String date) async {
+    final db = await database;
+
+    final results = await db.query(
       'order_plans',
-      plan.toMap(),
+      where: 'date = ?',
+      whereArgs: [date],
     );
 
-    for (FoodItem item in selectedItems) {
-      await txn.insert('order_plan_items', {
-        'order_plan_id': orderId,
-        'food_name': item.name,
-        'food_price': item.price,
-      });
-    }
+    return results.map((item) {
+      return OrderPlan.fromMap(item);
+    }).toList();
+  }
 
-    return orderId;
-  });
-}
+  // Retrieve the food items belonging to a saved order.
+  Future<List<FoodItem>> getOrderPlanItems(int orderId) async {
+    final db = await database;
+
+    final results = await db.query(
+      'order_plan_items',
+      where: 'order_plan_id = ?',
+      whereArgs: [orderId],
+    );
+
+    return results.map((item) {
+      return FoodItem(
+        name: item['food_name'] as String,
+        price: (item['food_price'] as num).toDouble(),
+      );
+    }).toList();
+  }
 }

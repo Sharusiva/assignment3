@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'database/database_helper.dart';
 import 'screens/menu_screen.dart';
 import 'screens/create_order_screen.dart';
+import 'screens/order_plans_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,7 +68,14 @@ class HomeScreen extends StatelessWidget {
               child: const Text('Create Order'),
             ),
             ElevatedButton(
-              onPressed: null,
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const OrderPlansScreen(),
+                  ),
+                );
+              },
               child: const Text('View Order Plans'),
             ),
             ElevatedButton(

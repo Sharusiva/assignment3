@@ -12,12 +12,7 @@ class OrderPlan {
   });
 
   Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'date': date,
-      'budget': budget,
-      'total_cost': totalCost,
-    };
+    return {'id': id, 'date': date, 'budget': budget, 'total_cost': totalCost};
   }
 
   factory OrderPlan.fromMap(Map<String, dynamic> map) {
