@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'database/database_helper.dart';
 import 'screens/menu_screen.dart';
+import 'screens/create_order_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await DatabaseHelper.instance.database; // Ensure the database is initialized before running the app. 
+  await DatabaseHelper
+      .instance
+      .database; // Ensure the database is initialized before running the app.
 
   runApp(const WowWingsApp());
 }
@@ -37,32 +41,29 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('WOW! Wings'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('WOW! Wings'), centerTitle: true),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset(
-              'assets/wow_wings_logo.png',
-              width: 180,
-              height: 180,
-            ),
+            Image.asset('assets/wow_wings_logo.png', width: 180, height: 180),
             const SizedBox(height: 15),
             const Text(
               'Welcome to WOW! Wings',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             const Text('Plan your meals within your budget'),
             const SizedBox(height: 30),
             ElevatedButton(
-              onPressed: null,
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CreateOrderScreen(),
+                  ),
+                );
+              },
               child: const Text('Create Order'),
             ),
             ElevatedButton(

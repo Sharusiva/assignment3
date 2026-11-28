@@ -3,19 +3,11 @@ class FoodItem {
   final String name;
   final double price;
 
-  FoodItem({
-    this.id,
-    required this.name,
-    required this.price,
-  });
+  FoodItem({this.id, required this.name, required this.price});
 
   // Convert a FoodItem object into a database record.
   Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'price': price,
-    };
+    return {'id': id, 'name': name, 'price': price};
   }
 
   // Convert a database record into a FoodItem object.

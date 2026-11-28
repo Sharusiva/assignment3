@@ -1,5 +1,5 @@
-
 import 'package:material_ui/material_ui.dart';
+
 import '../database/database_helper.dart';
 import '../models/food_item.dart';
 
@@ -35,9 +35,7 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('WOW! Wings Menu'),
-      ),
+      appBar: AppBar(title: const Text('WOW! Wings Menu')),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
@@ -51,16 +49,11 @@ class _MenuScreenState extends State<MenuScreen> {
                     vertical: 5,
                   ),
                   child: ListTile(
-                    leading: const Icon(
-                      Icons.restaurant,
-                      color: Colors.red,
-                    ),
+                    leading: const Icon(Icons.restaurant, color: Colors.red),
                     title: Text(item.name),
                     trailing: Text(
                       '\$${item.price.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 );
