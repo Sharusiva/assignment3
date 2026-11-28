@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-
+import '../models/order_plan.dart';
 import '../models/food_item.dart';
 
 class DatabaseHelper {
@@ -23,7 +23,11 @@ class DatabaseHelper {
   Future<Database> initDatabase() async {
     String path = join(await getDatabasesPath(), 'wow_wings.db');
 
-    return await openDatabase(path, version: 1, onCreate: createDatabase);
+    return await openDatabase(path, version: 2, onCreate: createDatabase, onUpgrade:upgradeDatabase, onConfigure: (db) async{
+        await db.execute('PRAGMA foreign_keys = ON');
+
+      },
+    );
   }
 
   // Create the tables and populate the initial menu.
@@ -37,6 +41,7 @@ class DatabaseHelper {
     ''');
 
     await seedFoodItems(db);
+    await createOrderTables(db);
   }
 
   Future<void> seedFoodItems(Database db) async {
@@ -78,4 +83,64 @@ class DatabaseHelper {
       return FoodItem.fromMap(item);
     }).toList();
   }
+
+  // Create the tables used to store order plans.
+Future<void> createOrderTables(Database db) async {
+  await db.execute('''
+    CREATE TABLE order_plans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      budget REAL NOT NULL,
+      total_cost REAL NOT NULL
+    )
+  ''');
+
+  await db.execute('''
+    CREATE TABLE order_plan_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_plan_id INTEGER NOT NULL,
+      food_name TEXT NOT NULL,
+      food_price REAL NOT NULL,
+      FOREIGN KEY (order_plan_id)
+        REFERENCES order_plans(id)
+        ON DELETE CASCADE
+    )
+  ''');
+}
+
+// Upgrade an existing database without deleting its data.
+Future<void> upgradeDatabase(
+  Database db,
+  int oldVersion,
+  int newVersion,
+) async {
+  if (oldVersion < 2) {
+    await createOrderTables(db);
+  }
+}
+
+// Save an order plan and its selected food items.
+Future<int> saveOrderPlan(
+  OrderPlan plan,
+  List<FoodItem> selectedItems,
+) async {
+  final db = await database;
+
+  return await db.transaction((txn) async {
+    final orderId = await txn.insert(
+      'order_plans',
+      plan.toMap(),
+    );
+
+    for (FoodItem item in selectedItems) {
+      await txn.insert('order_plan_items', {
+        'order_plan_id': orderId,
+        'food_name': item.name,
+        'food_price': item.price,
+      });
+    }
+
+    return orderId;
+  });
+}
 }

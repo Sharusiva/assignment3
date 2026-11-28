@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../database/database_helper.dart';
 import '../models/food_item.dart';
+import '../models/order_plan.dart';
 
 class CreateOrderScreen extends StatefulWidget {
   const CreateOrderScreen({super.key});
@@ -19,6 +20,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   DateTime selectedDate = DateTime.now();
 
   double totalCost = 0.0;
+
+  bool isSaving = false;
 
   @override
   void initState() {
@@ -106,6 +109,79 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     }
   }
 
+  // Validate and save the selected order.
+Future<void> saveOrder() async {
+  final budget = double.tryParse(budgetController.text);
+
+  if (budget == null || !budget.isFinite || budget <= 0) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please enter a valid budget'),
+      ),
+    );
+    return;
+  }
+
+  if (selectedItems.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please select at least one food item'),
+      ),
+    );
+    return;
+  }
+
+  if ((totalCost * 100).round() > (budget * 100).round()) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Order exceeds your budget'),
+      ),
+    );
+    return;
+  }
+
+  setState(() {
+    isSaving = true;
+  });
+
+  final plan = OrderPlan(
+    date: selectedDate.toIso8601String().split('T')[0],
+    budget: budget,
+    totalCost: totalCost,
+  );
+
+  try {
+    await DatabaseHelper.instance.saveOrderPlan(
+      plan,
+      List<FoodItem>.of(selectedItems),
+    );
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Order saved successfully'),
+      ),
+    );
+
+    Navigator.pop(context);
+  } catch (e) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Failed to save order'),
+      ),
+    );
+  } finally {
+    if (mounted) {
+      setState(() {
+        isSaving = false;
+      });
+    }
+  }
+}
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -174,8 +250,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: null,
-                child: const Text('Save Order'),
+                onPressed: isSaving ? null : saveOrder,
+                child: Text(isSaving ? 'Saving...' : 'Save Order'),
               ),
             ),
           ],
