@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../database/database_helper.dart';
 import '../models/order_plan.dart';
+import 'create_order_screen.dart';
 
 class OrderPlansScreen extends StatefulWidget {
   const OrderPlansScreen({super.key});
@@ -102,6 +103,53 @@ class _OrderPlansScreenState extends State<OrderPlansScreen> {
     );
   }
 
+  // Confirm before deleting an existing order plan.
+  Future<void> deleteOrderPlan(OrderPlan plan) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Order Plan'),
+          content: Text(
+            'Are you sure you want to delete the order for ${plan.date}?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      await DatabaseHelper.instance.deleteOrderPlan(plan.id!);
+      await loadOrderPlans();
+    }
+  }
+
+  Future<void> editOrderPlan(OrderPlan plan) async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreateOrderScreen(existingPlan: plan),
+      ),
+    );
+
+    if (updated == true && mounted) {
+      await loadOrderPlans();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -158,8 +206,26 @@ class _OrderPlansScreenState extends State<OrderPlansScreen> {
                           subtitle: Text(
                             'Budget: \$${plan.budget.toStringAsFixed(2)}',
                           ),
-                          trailing: Text(
-                            '\$${plan.totalCost.toStringAsFixed(2)}',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('\$${plan.totalCost.toStringAsFixed(2)}'),
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                onPressed: () {
+                                  editOrderPlan(plan);
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () {
+                                  deleteOrderPlan(plan);
+                                },
+                              ),
+                            ],
                           ),
                           onTap: () {
                             viewOrderDetails(plan);

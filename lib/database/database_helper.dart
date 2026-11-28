@@ -194,11 +194,9 @@ class DatabaseHelper {
   Future<int> addFoodItem(FoodItem item) async {
     final db = await database;
 
-    return await db.insert(
-      'food_items',
-      item.toMap(),
-    );
+    return await db.insert('food_items', item.toMap());
   }
+
   // Update an existing food item using its ID.
   Future<int> updateFoodItem(FoodItem item) async {
     final db = await database;
@@ -215,10 +213,60 @@ class DatabaseHelper {
   Future<int> deleteFoodItem(int id) async {
     final db = await database;
 
-    return await db.delete(
-      'food_items',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return await db.delete('food_items', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // Delete an existing order plan using its ID.
+  Future<int> deleteOrderPlan(int id) async {
+    final db = await database;
+
+    return await db.delete('order_plans', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // Update an existing order plan and its selected food items.
+  Future<int> updateOrderPlan(
+    OrderPlan plan,
+    List<FoodItem> selectedItems,
+  ) async {
+    final db = await database;
+
+    if (plan.id == null) {
+      throw ArgumentError('Order plan ID is required');
+    }
+
+    return await db.transaction((txn) async {
+      final updatedRows = await txn.update(
+        'order_plans',
+        {
+          'date': plan.date,
+          'budget': plan.budget,
+          'total_cost': plan.totalCost,
+        },
+        where: 'id = ?',
+        whereArgs: [plan.id],
+      );
+
+      if (updatedRows == 0) {
+        return 0;
+      }
+
+      // Remove the previously selected food items.
+      await txn.delete(
+        'order_plan_items',
+        where: 'order_plan_id = ?',
+        whereArgs: [plan.id],
+      );
+
+      // Insert the newly selected food items.
+      for (FoodItem item in selectedItems) {
+        await txn.insert('order_plan_items', {
+          'order_plan_id': plan.id,
+          'food_name': item.name,
+          'food_price': item.price,
+        });
+      }
+
+      return updatedRows;
+    });
   }
 }

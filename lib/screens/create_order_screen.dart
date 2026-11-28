@@ -5,7 +5,9 @@ import '../models/food_item.dart';
 import '../models/order_plan.dart';
 
 class CreateOrderScreen extends StatefulWidget {
-  const CreateOrderScreen({super.key});
+  final OrderPlan? existingPlan;
+
+  const CreateOrderScreen({super.key, this.existingPlan});
 
   @override
   State<CreateOrderScreen> createState() => _CreateOrderScreenState();
@@ -26,6 +28,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   @override
   void initState() {
     super.initState();
+
+    if (widget.existingPlan != null) {
+      budgetController.text = widget.existingPlan!.budget.toStringAsFixed(2);
+      selectedDate = DateTime.parse(widget.existingPlan!.date);
+    }
+
     loadFoodItems();
   }
 
@@ -39,10 +47,37 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   Future<void> loadFoodItems() async {
     final items = await DatabaseHelper.instance.getFoodItems();
 
+    List<FoodItem> restoredItems = [];
+
+    if (widget.existingPlan != null) {
+      final savedItems = await DatabaseHelper.instance.getOrderPlanItems(
+        widget.existingPlan!.id!,
+      );
+
+      for (final savedItem in savedItems) {
+        final index = items.indexWhere(
+          (item) =>
+              item.name == savedItem.name &&
+              item.price == savedItem.price &&
+              !restoredItems.contains(item),
+        );
+
+        if (index != -1) {
+          restoredItems.add(items[index]);
+        } else {
+          items.add(savedItem);
+          restoredItems.add(savedItem);
+        }
+      }
+    }
+
     if (!mounted) return;
 
     setState(() {
       foodItems = items;
+      selectedItems = restoredItems;
+
+      totalCost = restoredItems.fold(0.0, (total, item) => total + item.price);
     });
   }
 
@@ -96,17 +131,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
   // Reset the selection if the new budget is insufficient.
   void updateBudget(String value) {
-    final double? budget = double.tryParse(value);
-
-    if (budget == null ||
-        !budget.isFinite ||
-        budget <= 0 ||
-        (totalCost * 100).round() > (budget * 100).round()) {
-      setState(() {
-        selectedItems.clear();
-        totalCost = 0.0;
-      });
-    }
+    setState(() {});
   }
 
   // Validate and save the selected order.
@@ -139,16 +164,28 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     });
 
     final plan = OrderPlan(
+      id: widget.existingPlan?.id,
       date: selectedDate.toIso8601String().split('T')[0],
       budget: budget,
       totalCost: totalCost,
     );
 
     try {
-      await DatabaseHelper.instance.saveOrderPlan(
-        plan,
-        List<FoodItem>.of(selectedItems),
-      );
+      if (widget.existingPlan == null) {
+        await DatabaseHelper.instance.saveOrderPlan(
+          plan,
+          List<FoodItem>.of(selectedItems),
+        );
+      } else {
+        final updatedRows = await DatabaseHelper.instance.updateOrderPlan(
+          plan,
+          List<FoodItem>.of(selectedItems),
+        );
+
+        if (updatedRows == 0) {
+          throw StateError('Order plan not found');
+        }
+      }
 
       if (!mounted) return;
 
@@ -156,7 +193,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         context,
       ).showSnackBar(const SnackBar(content: Text('Order saved successfully')));
 
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
 
@@ -174,7 +211,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Order')),
+      appBar: AppBar(
+        title: Text(
+          widget.existingPlan == null ? 'Create Order' : 'Edit Order',
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -213,7 +254,13 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
             Text(
               'Total Cost: \$${totalCost.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: totalCost > (double.tryParse(budgetController.text) ?? 0)
+                    ? Colors.red
+                    : Colors.black,
+              ),
             ),
 
             const SizedBox(height: 10),
@@ -240,7 +287,13 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: isSaving ? null : saveOrder,
-                child: Text(isSaving ? 'Saving...' : 'Save Order'),
+                child: Text(
+                  isSaving
+                      ? 'Saving...'
+                      : widget.existingPlan == null
+                      ? 'Save Order'
+                      : 'Update Order',
+                ),
               ),
             ),
           ],
